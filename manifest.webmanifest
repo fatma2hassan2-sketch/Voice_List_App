@@ -1,0 +1,11 @@
+{
+  "name": "Voice List",
+  "short_name": "Voice List",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff7fa",
+  "theme_color": "#d85d91",
+  "lang": "ar",
+  "dir": "rtl"
+}

@@ -1,0 +1,47 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#d85d91"><link rel="manifest" href="manifest.webmanifest"><title>Voice List</title><style>
+*{box-sizing:border-box}body{font-family:Tahoma,Arial;background:#fff7fa;color:#302a35;margin:0;padding:14px}main{max-width:780px;margin:auto}header{text-align:center;color:#a9366b}.card{background:white;border:1px solid #f0dce5;border-radius:18px;padding:15px;margin:13px 0}button{border:0;border-radius:11px;padding:12px;font-weight:bold;cursor:pointer}.mic{background:#d85d91;color:white;width:100%;font-size:17px}.secondary{background:#eeeef2}.danger{background:#fff0f0;color:#a22}.status{text-align:center;min-height:25px;color:#80536b;margin:12px}.hint{background:#fff3f8;padding:12px;border-radius:12px;line-height:2;font-size:14px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}input{width:100%;padding:10px;border:1px solid #ddd;border-radius:9px;font-size:16px}label{font-size:13px;color:#777}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.actions button{flex:1}.wrap{overflow:auto}table{width:100%;min-width:420px;border-collapse:collapse}th,td{padding:8px;border-bottom:1px solid #eee;text-align:right}th{background:#fff3f8;color:#96365f}.rowbtn{padding:7px;font-size:12px}@media(max-width:500px){.fields{grid-template-columns:1fr}}
+</style></head><body><main><header><h1>Voice List</h1><p>إدارة الأسماء والأرقام بصوتك</p></header>
+<section class="card"><button class="mic" id="mic">🎙️ اضغطي وتكلمي</button><div class="status" id="status">قولي أمرًا مثل: ضيف اسم أحمد محمد</div>
+<div class="hint"><b>الأوامر الصوتية:</b><br>
+إضافة: «ضيف اسم أحمد محمد» ثم «ضيف رقم 12345».<br>
+تعديل الاسم: «عدل اسم أحمد محمد إلى أحمد علي».<br>
+تعديل الرقم: «عدل رقم أحمد علي إلى 55555».<br>
+حذف: «امسح أحمد علي» أو «احذف آخر سجل».<br>
+تراجع: «ارجع» أو «تراجع عن آخر تعديل».<br><small>الحذف يحتاج تأكيدًا. قولي الاسم كما يظهر في القائمة.</small></div>
+<div class="fields"><div><label>الاسم</label><input id="name" placeholder="الاسم"></div><div><label>الرقم</label><input id="num" placeholder="الرقم" inputmode="numeric"></div></div>
+<div class="actions"><button class="secondary" id="save">إضافة صف يدويًا</button><button class="secondary" id="undo">تراجع</button><button class="secondary" id="stop">إيقاف الاستماع</button></div></section>
+<section class="card"><div class="actions"><b>القائمة</b><button class="secondary" id="csv">تصدير CSV</button><button class="danger" id="clear">مسح الكل</button></div><div class="wrap"><table><thead><tr><th>#</th><th>الاسم</th><th>الرقم</th><th>حذف</th></tr></thead><tbody id="rows"></tbody></table></div><p id="empty">لا توجد بيانات حتى الآن</p></section><p style="text-align:center;color:#999;font-size:12px">تحفظ البيانات محليًا على جهازك.</p></main>
+<script>
+const $=x=>document.getElementById(x);let data=JSON.parse(localStorage.getItem('voiceList')||'[]'),hist=[],pending=null,rec=null;
+function snap(){hist.push(JSON.stringify(data));if(hist.length>30)hist.shift()}
+function saveData(){localStorage.setItem('voiceList',JSON.stringify(data));draw()}
+function draw(){$('rows').innerHTML='';$('empty').hidden=!!data.length;data.forEach((r,i)=>{let tr=document.createElement('tr'),a=document.createElement('td');a.textContent=i+1;let b=document.createElement('td'),bi=document.createElement('input');bi.value=r.name||'';bi.onchange=()=>{snap();r.name=bi.value;saveData()};b.append(bi);let c=document.createElement('td'),ci=document.createElement('input');ci.value=r.number||'';ci.onchange=()=>{snap();r.number=ci.value;saveData()};c.append(ci);let d=document.createElement('td'),bt=document.createElement('button');bt.textContent='حذف';bt.className='danger rowbtn';bt.onclick=()=>del(i);d.append(bt);tr.append(a,b,c,d);$('rows').append(tr)})}
+function say(t){$('status').textContent=t}
+function norm(s){return s.toLowerCase().replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/[ًٌٍَُِّْـ]/g,'').replace(/[،,.؟?!]/g,' ').replace(/\s+/g,' ').trim()}
+function find(n){let q=norm(n),i=data.findIndex(x=>norm(x.name)===q);if(i>=0)return i;let h=data.map((x,j)=>norm(x.name).includes(q)?j:-1).filter(j=>j>=0);return h.length===1?h[0]:-1}
+function del(i){if(i<0||i>=data.length)return;if(!confirm('تأكيد حذف '+(data[i].name||'هذا السجل')+'؟'))return;snap();data.splice(i,1);pending=null;saveData();say('تم الحذف.')}
+function undo(){if(!hist.length){say('لا يوجد تغيير سابق.');return}data=JSON.parse(hist.pop());pending=null;saveData();say('تم التراجع عن آخر تغيير.')}
+function addName(n){n=n.trim();if(!n)return;snap();data.push({name:n,number:''});pending=data.length-1;$('name').value=n;$('num').value='';saveData();say('تمت إضافة الاسم. قولي الرقم الآن.')}
+function addNum(n){n=n.replace(/[^0-9٠-٩۰-۹]/g,'');if(!n){say('لم أتعرف على الرقم.');return}let i=pending;if(i===null||!data[i]){say('قولي الاسم أولًا.');return}snap();data[i].number=n;pending=null;$('num').value=n;saveData();say('تم تسجيل الرقم. قولي الاسم التالي.')}
+function editName(old,n){let i=find(old);if(i<0){say('لم أجد اسمًا مطابقًا أو توجد أسماء متشابهة.');return}snap();data[i].name=n.trim();saveData();say('تم تعديل الاسم.')}
+function editNum(who,n){let i=find(who),v=n.replace(/[^0-9٠-٩۰-۹]/g,'');if(i<0){say('لم أجد الشخص المطلوب.');return}if(!v){say('لم أتعرف على الرقم الجديد.');return}snap();data[i].number=v;saveData();say('تم تعديل الرقم.')}
+function command(raw){let s=raw.trim().replace(/[،.؟?!]/g,' ').replace(/\s+/g,' '),m;say('سمعت: '+raw);
+if(/^(ارجع|تراجع|تراجع عن اخر تعديل)$/.test(norm(s))){undo();return}
+if(/^(امسح|احذف) (اخر سجل|اخر شخص|اخر اسم)$/.test(norm(s))){if(data.length)del(data.length-1);else say('القائمة فارغة.');return}
+m=s.match(/^(?:امسح|احذف|امسحي)\\s+(.+)$/);if(m){let i=find(m[1]);if(i<0){say('لم أجد الاسم أو توجد نتائج متشابهة. قولي الاسم كاملًا.');return}del(i);return}
+m=s.match(/^(?:عدل|عدلي|غير|غيّر)\\s+(?:ال)?اسم\\s+(.+?)\\s+(?:الى|إلى|ل)\\s+(.+)$/);if(m){editName(m[1],m[2]);return}
+m=s.match(/^(?:عدل|عدلي|غير|غيّر)\\s+(?:ال)?رقم\\s+(.+?)\\s+(?:الى|إلى|ل)\\s+(.+)$/);if(m){editNum(m[1],m[2]);return}
+m=s.match(/^(?:ضيف|اضف|أضف|سجل|اكتب)\\s+(?:ال)?اسم\\s+(.+)$/);if(m){addName(m[1]);return}
+m=s.match(/^(?:ضيف|اضف|أضف|سجل|اكتب)\\s+(?:ال)?رقم\\s+(.+)$/);if(m){addNum(m[1]);return}
+m=s.match(/^(?:ال)?اسم\\s+(.+)$/);if(m){addName(m[1]);return}
+m=s.match(/^(?:ال)?رقم\\s+(.+)$/);if(m){addNum(m[1]);return}
+if(pending!==null&&/[0-9٠-٩۰-۹]/.test(s)){addNum(s);return}
+if(pending===null){addName(s);return}
+say('لم أفهم الأمر. راجعي أمثلة الأوامر في التعليمات.')}
+$('save').onclick=()=>{let n=$('name').value.trim(),v=$('num').value.trim();if(!n){say('اكتبي الاسم أولًا.');return}snap();data.push({name:n,number:v});pending=null;saveData();say('تمت الإضافة.')};
+$('undo').onclick=undo;$('stop').onclick=()=>{if(rec)rec.stop();say('تم إيقاف الاستماع.')};
+$('clear').onclick=()=>{if(confirm('مسح كل البيانات؟')){snap();data=[];pending=null;saveData();say('تم مسح القائمة.')}};
+$('csv').onclick=()=>{let s='\\uFEFF'+[['الاسم','الرقم'],...data.map(x=>[x.name,x.number])].map(r=>r.map(v=>'"'+String(v||'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'text/csv;charset=utf-8'}));a.download='voice-list.csv';a.click();URL.revokeObjectURL(a.href)};
+$('mic').onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){say('التعرف الصوتي غير مدعوم في هذا المتصفح. جرّبي متصفحًا آخر أو الإملاء من لوحة المفاتيح.');return}rec=new SR();rec.lang='ar-EG';rec.continuous=false;rec.interimResults=false;rec.onstart=()=>say('أنا أسمعك الآن...');rec.onresult=e=>command(e.results[0][0].transcript);rec.onerror=e=>say('مشكلة في الميكروفون: '+e.error);try{rec.start()}catch(e){say('حاولي مرة أخرى.')}};
+if('serviceWorker'in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));draw();
+</script></body></html>
